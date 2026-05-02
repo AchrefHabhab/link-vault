@@ -1,0 +1,126 @@
+generator client {
+  provider        = "prisma-client-js"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["driverAdapters", "multiSchema"]
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["link_vault"]
+}
+
+model User {
+  id            String       @id @default(cuid())
+  name          String?
+  email         String       @unique
+  emailVerified DateTime?
+  image         String?
+  plan          String       @default("free")
+  stripeId      String?      @unique
+  accounts      Account[]
+  sessions      Session[]
+  links         Link[]
+  collections   Collection[]
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@schema("link_vault")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@schema("link_vault")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@schema("link_vault")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@schema("link_vault")
+}
+
+model Link {
+  id          String           @id @default(cuid())
+  url         String
+  title       String?
+  description String?
+  image       String?
+  favicon     String?
+  domain      String?
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  collections CollectionLink[]
+  tags        Tag[]
+  isFavorite  Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([userId, domain])
+  @@schema("link_vault")
+}
+
+model Collection {
+  id        String           @id @default(cuid())
+  name      String
+  slug      String
+  isPublic  Boolean          @default(false)
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  links     CollectionLink[]
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@unique([userId, slug])
+  @@index([userId])
+  @@schema("link_vault")
+}
+
+model CollectionLink {
+  id           String     @id @default(cuid())
+  linkId       String
+  collectionId String
+  link         Link       @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  addedAt      DateTime   @default(now())
+
+  @@unique([linkId, collectionId])
+  @@schema("link_vault")
+}
+
+model Tag {
+  id     String @id @default(cuid())
+  name   String
+  linkId String
+  link   Link   @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@index([linkId])
+  @@index([name])
+  @@schema("link_vault")
+}
